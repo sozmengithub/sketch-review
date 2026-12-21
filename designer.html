@@ -217,6 +217,15 @@
         <div class="error-msg" id="errorMsg"></div>
         <div class="success-msg" id="successMsg"></div>
 
+        <!-- Options already showing on the customer's page (Banko 11130, Dec 2026:
+             a pick made by email left both cards up and there was no way to take them off) -->
+        <div id="liveOptionsBox" style="display:none; margin:14px 0; padding:14px 16px; background:#fdf0db; border:1px solid #d4a854; border-radius:6px; font-size:13px; line-height:1.5; color:#6b4e12;">
+            <strong id="liveOptionsHead"></strong>
+            <div id="liveOptionsList" style="margin:6px 0 8px;"></div>
+            <div>They stay there until the customer presses Request revision, or until you remove them here. Removing them gives the customer the one sketch on the order with the Approve button. Nothing is emailed, and the sketch and price lines on the order stay as they are.</div>
+            <button type="button" id="removeLiveBtn" onclick="removeLiveOptions()" style="margin-top:10px; min-height:44px; padding:10px 16px; background:#fff; color:#6b4e12; border:1px solid #b98a2c; border-radius:4px; font-size:13px; font-weight:600; cursor:pointer;">Remove the options from this order</button>
+        </div>
+
         <!-- Options Area -->
         <div class="options-area" id="optionsArea">
             <div class="section-label">Costume Options</div>
@@ -257,7 +266,7 @@
             hideError();
 
             try {
-                const resp = await fetch('/api/deal?dealId=' + encodeURIComponent(input));
+                const resp = await fetch('/api/deal?dealId=' + encodeURIComponent(input) + '&staff=1');
                 if (!resp.ok) throw new Error('Deal not found');
                 const data = await resp.json();
 
@@ -269,6 +278,8 @@
 
                 // Show options area
                 document.getElementById('optionsArea').classList.add('active');
+
+                showLiveOptions(data.sketchOptions);
 
                 // Pre-populate if deal already has options
                 if (data.sketchOptions && data.sketchOptions.length > 0) {
@@ -293,6 +304,71 @@
 
             btn.disabled = false;
             btn.textContent = 'Look Up';
+        }
+
+        function optionTotal(opt) {
+            return (opt.items || []).reduce(function(sum, it) {
+                return sum + (parseFloat(it.price) || 0) * (parseInt(it.quantity) || 1);
+            }, 0);
+        }
+
+        function showLiveOptions(options) {
+            var box = document.getElementById('liveOptionsBox');
+            removeArmed = false;
+            var btn = document.getElementById('removeLiveBtn');
+            btn.disabled = false;
+            btn.textContent = 'Remove the options from this order';
+            if (!options || !options.length) { box.style.display = 'none'; return; }
+            document.getElementById('liveOptionsHead').textContent =
+                "The customer's page shows " + options.length + ' option' + (options.length === 1 ? '' : 's') + ' right now:';
+            var list = document.getElementById('liveOptionsList');
+            list.textContent = '';
+            options.forEach(function(opt) {
+                var row = document.createElement('div');
+                var names = (opt.items || []).map(function(it) { return it.name; }).join(', ');
+                row.textContent = 'Option ' + opt.label + ': ' + names + ' ($' + optionTotal(opt).toFixed(2) + ')';
+                list.appendChild(row);
+            });
+            box.style.display = 'block';
+        }
+
+        var removeArmed = false;
+        async function removeLiveOptions() {
+            if (!dealId) return;
+            var btn = document.getElementById('removeLiveBtn');
+            if (!removeArmed) {
+                removeArmed = true;
+                btn.textContent = 'Tap again to remove them';
+                return;
+            }
+            btn.disabled = true;
+            btn.textContent = 'Removing...';
+            hideError();
+            try {
+                var resp = await fetch('/api/clear-options', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ dealId: dealId })
+                });
+                if (!resp.ok) throw new Error('not saved');
+                var check = await fetch('/api/deal?dealId=' + encodeURIComponent(dealId) + '&staff=1');
+                var after = check.ok ? await check.json() : null;
+                if (!after || (after.sketchOptions && after.sketchOptions.length > 0)) throw new Error('still there');
+                showLiveOptions(null);
+                document.getElementById('optionPanels').innerHTML = '';
+                optionCount = 0;
+                addOption();
+                addOption();
+                updateSummary();
+                document.getElementById('successMsg').textContent =
+                    "Options removed. The customer's page now shows the one sketch with the Approve button. Nothing was emailed.";
+                document.getElementById('successMsg').style.display = 'block';
+            } catch (e) {
+                removeArmed = false;
+                btn.disabled = false;
+                btn.textContent = 'Remove the options from this order';
+                showError('The options did not come off. Nothing else was changed. Try again in a minute.');
+            }
         }
 
         function addOption(prefill) {
@@ -468,6 +544,7 @@
                 });
 
                 if (!resp.ok) throw new Error('Save failed');
+                showLiveOptions(options);
 
                 document.getElementById('successMsg').textContent =
                     'Options saved! Now upload the sketch using the link below.';
