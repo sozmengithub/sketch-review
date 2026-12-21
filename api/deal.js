@@ -1,5 +1,6 @@
 import { detectGrowItems, growEligibility } from './_grow.js';
 import { prototypeShippingPending, PROTO_SHIPPING_PRICE } from './_prototype.js';
+import { optionsAreStale } from './_options.js';
 
 async function reportError(system, endpoint, error, dealId, dealName) {
   try {
@@ -217,6 +218,36 @@ export default async function handler(req, res) {
       } catch (e) { /* never block the customer's page */ }
     }
 
+    // Option cards, unless the customer asked for a change after they were set
+    // (then they are leftovers: hide them and erase them). Any trouble reading
+    // the history leaves the cards exactly as they are.
+    let sketchOptions = null;
+    try {
+      const parsed = JSON.parse(deal.properties.sketch_options || 'null');
+      if (Array.isArray(parsed) && parsed.length > 0) sketchOptions = parsed;
+    } catch (e) { sketchOptions = null; }
+    if (sketchOptions) {
+      try {
+        const histRes = await fetch(
+          `https://api.hubapi.com/crm/v3/objects/deals/${hubspotDealId}?propertiesWithHistory=sketch_options,sketch_approved`,
+          { headers }
+        );
+        if (histRes.ok) {
+          const hist = (await histRes.json()).propertiesWithHistory || {};
+          if (optionsAreStale(hist.sketch_options, hist.sketch_approved)) {
+            const wipe = await fetch(`https://api.hubapi.com/crm/v3/objects/deals/${hubspotDealId}`, {
+              method: 'PATCH', headers,
+              body: JSON.stringify({ properties: { sketch_options: '', selected_sketch_option: '' } })
+            });
+            if (wipe.ok) {
+              console.log(`[deal] leftover sketch options erased on ${hubspotDealId}: a change was requested after they were set`);
+              sketchOptions = null;
+            }
+          }
+        }
+      } catch (e) { /* keep the cards as they are */ }
+    }
+
     return res.status(200).json({
       dealId: deal.id,
       dealName: deal.properties.dealname || 'Your Order',
@@ -265,14 +296,7 @@ export default async function handler(req, res) {
       },
       shippingConfirmed: !!deal.properties.shipping_address_confirmed_date,
       sketchUrl: sketchUrl,
-      sketchOptions: (() => {
-        try {
-          const raw = deal.properties.sketch_options;
-          if (!raw) return null;
-          const parsed = JSON.parse(raw);
-          return Array.isArray(parsed) && parsed.length > 0 ? parsed : null;
-        } catch (e) { return null; }
-      })()
+      sketchOptions
     });
 
   } catch (error) {
