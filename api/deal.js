@@ -1,6 +1,6 @@
 import { detectGrowItems, growEligibility } from './_grow.js';
 import { prototypeShippingPending, PROTO_SHIPPING_PRICE } from './_prototype.js';
-import { optionsAreStale } from './_options.js';
+import { optionsAreStale, optionsTrail } from './_options.js';
 
 async function reportError(system, endpoint, error, dealId, dealName) {
   try {
@@ -222,6 +222,7 @@ export default async function handler(req, res) {
     // (then they are leftovers: hide them and erase them). Any trouble reading
     // the history leaves the cards exactly as they are.
     let sketchOptions = null;
+    let sketchOptionsTrail = null;
     try {
       const parsed = JSON.parse(deal.properties.sketch_options || 'null');
       if (Array.isArray(parsed) && parsed.length > 0) sketchOptions = parsed;
@@ -234,6 +235,7 @@ export default async function handler(req, res) {
         );
         if (histRes.ok) {
           const hist = (await histRes.json()).propertiesWithHistory || {};
+          sketchOptionsTrail = optionsTrail(hist.sketch_options, hist.sketch_approved);
           if (optionsAreStale(hist.sketch_options, hist.sketch_approved)) {
             const wipe = await fetch(`https://api.hubapi.com/crm/v3/objects/deals/${hubspotDealId}`, {
               method: 'PATCH', headers,
@@ -315,7 +317,9 @@ export default async function handler(req, res) {
       },
       shippingConfirmed: !!deal.properties.shipping_address_confirmed_date,
       sketchUrl: sketchUrl,
-      sketchOptions
+      sketchOptions,
+      // When the cards were set and how many sketches went out since (null when unknown).
+      optionsTrail: sketchOptions ? sketchOptionsTrail : null
     });
 
   } catch (error) {

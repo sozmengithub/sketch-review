@@ -222,6 +222,7 @@
         <div id="liveOptionsBox" style="display:none; margin:14px 0; padding:14px 16px; background:#fdf0db; border:1px solid #d4a854; border-radius:6px; font-size:13px; line-height:1.5; color:#6b4e12;">
             <strong id="liveOptionsHead"></strong>
             <div id="liveOptionsList" style="margin:6px 0 8px;"></div>
+            <div id="liveOptionsTrail" style="margin:0 0 8px; font-weight:600;"></div>
             <div>They stay there until the customer presses Request revision, or until you remove them here. Removing them makes the customer's page open the one sketch on the order instead of the options. Nothing is emailed, and the sketch and price lines on the order stay as they are.</div>
             <button type="button" id="removeLiveBtn" onclick="removeLiveOptions()" style="margin-top:10px; min-height:44px; padding:10px 16px; background:#fff; color:#6b4e12; border:1px solid #b98a2c; border-radius:4px; font-size:13px; font-weight:600; cursor:pointer;">Remove the options from this order</button>
         </div>
@@ -279,7 +280,7 @@
                 // Show options area
                 document.getElementById('optionsArea').classList.add('active');
 
-                showLiveOptions(data.sketchOptions);
+                showLiveOptions(data.sketchOptions, data.optionsTrail);
 
                 // Pre-populate if deal already has options
                 if (data.sketchOptions && data.sketchOptions.length > 0) {
@@ -318,8 +319,24 @@
             }, 0);
         }
 
-        function showLiveOptions(options) {
+        function whenCT(iso) {
+            try {
+                return new Date(iso).toLocaleString('en-US', { timeZone: 'America/Chicago', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' CT';
+            } catch (e) { return ''; }
+        }
+
+        // When the cards were set and whether a newer sketch went out since.
+        function trailWords(trail) {
+            if (!trail || !trail.setAt) return '';
+            var set = 'Set ' + whenCT(trail.setAt) + '. ';
+            if (trail.sketchesSentAfter >= 2) return set + 'A newer sketch went out ' + whenCT(trail.lastSentAt) + ', after these options. They are most likely left over from the earlier sketch.';
+            if (trail.sketchesSentAfter === 1) return set + 'They went out with the sketch sent ' + whenCT(trail.lastSentAt) + '.';
+            return set + 'No sketch has gone out with them yet.';
+        }
+
+        function showLiveOptions(options, trail) {
             var box = document.getElementById('liveOptionsBox');
+            document.getElementById('liveOptionsTrail').textContent = trailWords(trail);
             removeArmed = false;
             var btn = document.getElementById('removeLiveBtn');
             btn.disabled = false;

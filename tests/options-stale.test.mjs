@@ -1,7 +1,7 @@
 // Run: node --test tests/options-stale.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { optionsAreStale } from '../api/_options.js';
+import { optionsAreStale, optionsTrail } from '../api/_options.js';
 
 const opt = (timestamp, value = '[{"label":"A"}]') => ({ timestamp, value });
 const st = (timestamp, value) => ({ timestamp, value });
@@ -26,4 +26,14 @@ test('missing or unreadable history never removes anything', () => {
 test('an approval newer than the cards makes them leftovers (approved by Brian or by hand with the cards still up)', () => {
   assert.equal(optionsAreStale([opt('2026-11-30T15:45:00Z')], [st('2026-12-18T18:28:00Z', 'Approved'), st('2026-11-30T15:56:00Z', 'Submitted')]), true);
   assert.equal(optionsAreStale([opt('2026-12-19T00:00:00Z')], [st('2026-12-18T18:28:00Z', 'Approved')]), false);
+});
+test('the trail: cards with their own sketch, cards left behind by a newer sketch, cards not sent yet', () => {
+  assert.deepEqual(optionsTrail([opt('2026-10-20T15:00:00Z')], [st('2026-10-20T15:10:00Z', 'Submitted')]),
+    { setAt: '2026-10-20T15:00:00.000Z', sketchesSentAfter: 1, lastSentAt: '2026-10-20T15:10:00.000Z' });
+  assert.deepEqual(optionsTrail([opt('2026-11-30T15:45:00Z')], [st('2026-12-21T04:10:00Z', 'Revision Submitted'), st('2026-12-18T18:28:00Z', 'Revision Requested'), st('2026-11-30T15:56:00Z', 'Submitted')]),
+    { setAt: '2026-11-30T15:45:00.000Z', sketchesSentAfter: 2, lastSentAt: '2026-12-21T04:10:00.000Z' });
+  assert.deepEqual(optionsTrail([opt('2026-12-01T00:00:00Z')], [st('2026-11-30T15:56:00Z', 'Submitted')]),
+    { setAt: '2026-12-01T00:00:00.000Z', sketchesSentAfter: 0, lastSentAt: null });
+  assert.equal(optionsTrail([], []), null);
+  assert.equal(optionsTrail(null, null), null);
 });

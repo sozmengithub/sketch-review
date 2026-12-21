@@ -21,3 +21,23 @@ export function optionsAreStale(optionsHistory, statusHistory) {
   if (lastSet === undefined || lastAsk === undefined) return false;
   return lastAsk > lastSet;
 }
+
+// The trail of the cards, for the people deciding what to do with them: when
+// they were last set, and how many sketches went out after that. One sketch
+// after = the sketch they were made for. Two or more = a newer sketch replaced
+// it, so the cards are most likely leftovers. null when the history has no cards.
+export function optionsTrail(optionsHistory, statusHistory) {
+  const times = (list, pick) => (Array.isArray(list) ? list : [])
+    .filter(pick)
+    .map((h) => Date.parse(h.timestamp))
+    .filter((t) => Number.isFinite(t))
+    .sort((a, b) => b - a);
+  const setAt = times(optionsHistory, (h) => String((h && h.value) || '').trim())[0];
+  if (setAt === undefined) return null;
+  const sends = times(statusHistory, (h) => h && (h.value === 'Submitted' || h.value === 'Revision Submitted')).filter((t) => t > setAt);
+  return {
+    setAt: new Date(setAt).toISOString(),
+    sketchesSentAfter: sends.length,
+    lastSentAt: sends.length ? new Date(sends[0]).toISOString() : null,
+  };
+}
