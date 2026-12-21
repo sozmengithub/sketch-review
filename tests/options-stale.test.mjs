@@ -23,3 +23,7 @@ test('missing or unreadable history never removes anything', () => {
   assert.equal(optionsAreStale([opt('not a date')], [st('2026-12-18T18:28:00Z', 'Revision Requested')]), false);
   assert.equal(optionsAreStale([opt('2026-11-30T15:45:00Z')], []), false);
 });
+test('an approval newer than the cards makes them leftovers (approved by Brian or by hand with the cards still up)', () => {
+  assert.equal(optionsAreStale([opt('2026-11-30T15:45:00Z')], [st('2026-12-18T18:28:00Z', 'Approved'), st('2026-11-30T15:56:00Z', 'Submitted')]), true);
+  assert.equal(optionsAreStale([opt('2026-12-19T00:00:00Z')], [st('2026-12-18T18:28:00Z', 'Approved')]), false);
+});

@@ -725,9 +725,12 @@
                     sketchOptions = data.sketchOptions;
                     renderOptionCards(sketchOptions);
                 } else {
-                    // No options — shouldn't be on this page, but handle gracefully
-                    document.getElementById('optionsSection').innerHTML =
-                        '<p style="text-align:center; color:#888; font-size:12px;">No options found for this order.</p>';
+                    // The options were taken off this order (the customer picked one,
+                    // or staff removed them) while this page was open or bookmarked.
+                    // The one-sketch page has the Approve button: go there. It only
+                    // sends people back here when options exist, so this cannot loop.
+                    window.location.replace('/' + window.location.search);
+                    return;
                 }
 
             } catch (error) {

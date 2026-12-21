@@ -240,7 +240,26 @@ export default async function handler(req, res) {
               body: JSON.stringify({ properties: { sketch_options: '', selected_sketch_option: '' } })
             });
             if (wipe.ok) {
-              console.log(`[deal] leftover sketch options erased on ${hubspotDealId}: a change was requested after they were set`);
+              console.log(`[deal] leftover sketch options erased on ${hubspotDealId}: a change request or approval came after they were set`);
+              // Leave a trace on the order with the cards themselves, so nothing vanishes silently.
+              try {
+                const esc = (t) => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                const were = sketchOptions.map((o) => {
+                  const items = Array.isArray(o.items) ? o.items : [];
+                  const total = items.reduce((sum, it) => sum + (parseFloat(it.price) || 0) * (parseInt(it.quantity, 10) || 1), 0);
+                  return `${esc(o.label)}: ${esc(items.map((it) => `${it.name}${(parseInt(it.quantity, 10) || 1) > 1 ? ` x${parseInt(it.quantity, 10)}` : ''}`).join(', '))} ($${total.toFixed(2)})`;
+                }).join(' &middot; ');
+                await fetch('https://api.hubapi.com/crm/v3/objects/notes', {
+                  method: 'POST', headers,
+                  body: JSON.stringify({
+                    properties: {
+                      hs_timestamp: new Date().toISOString(),
+                      hs_note_body: `<strong>🃏 Leftover sketch options taken off the customer's page (automatic)</strong><br>A change request or an approval was recorded after these options were set, so the customer's page no longer offers them.<br>Options that were showing: ${were}<br>Nothing was emailed. To offer options again, set them on the Set Sketch Options page.`
+                    },
+                    associations: [{ to: { id: hubspotDealId }, types: [{ associationCategory: 'HUBSPOT_DEFINED', associationTypeId: 214 }] }]
+                  })
+                });
+              } catch (e) { /* the erase stands; the note is a courtesy */ }
               sketchOptions = null;
             }
           }

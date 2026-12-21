@@ -6,6 +6,8 @@
 // Remove buttons all erase the cards. This is the net under them, for a status
 // changed by hand in HubSpot or any door added later (Banko 11130, Dec 2026).
 // Cards Erica sets AFTER the change request are a new round and stay.
+// An approval newer than the cards makes them leftovers too: an approved
+// sketch has nothing left to pick.
 //
 // Histories are HubSpot propertiesWithHistory lists (any order).
 export function optionsAreStale(optionsHistory, statusHistory) {
@@ -15,7 +17,7 @@ export function optionsAreStale(optionsHistory, statusHistory) {
     .filter((t) => Number.isFinite(t))
     .sort((a, b) => b - a)[0];
   const lastSet = newest(optionsHistory, (h) => String((h && h.value) || '').trim());
-  const lastAsk = newest(statusHistory, (h) => h && h.value === 'Revision Requested');
+  const lastAsk = newest(statusHistory, (h) => h && (h.value === 'Revision Requested' || h.value === 'Approved' || h.value === 'Yes'));
   if (lastSet === undefined || lastAsk === undefined) return false;
   return lastAsk > lastSet;
 }

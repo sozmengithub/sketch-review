@@ -222,7 +222,7 @@
         <div id="liveOptionsBox" style="display:none; margin:14px 0; padding:14px 16px; background:#fdf0db; border:1px solid #d4a854; border-radius:6px; font-size:13px; line-height:1.5; color:#6b4e12;">
             <strong id="liveOptionsHead"></strong>
             <div id="liveOptionsList" style="margin:6px 0 8px;"></div>
-            <div>They stay there until the customer presses Request revision, or until you remove them here. Removing them gives the customer the one sketch on the order with the Approve button. Nothing is emailed, and the sketch and price lines on the order stay as they are.</div>
+            <div>They stay there until the customer presses Request revision, or until you remove them here. Removing them makes the customer's page open the one sketch on the order instead of the options. Nothing is emailed, and the sketch and price lines on the order stay as they are.</div>
             <button type="button" id="removeLiveBtn" onclick="removeLiveOptions()" style="margin-top:10px; min-height:44px; padding:10px 16px; background:#fff; color:#6b4e12; border:1px solid #b98a2c; border-radius:4px; font-size:13px; font-weight:600; cursor:pointer;">Remove the options from this order</button>
         </div>
 
@@ -299,6 +299,12 @@
                 updateSummary();
 
             } catch (e) {
+                // Never leave the last order's buttons on screen under a failed look-up.
+                dealId = null;
+                dealNumber = '';
+                showLiveOptions(null);
+                document.getElementById('dealInfoBar').style.display = 'none';
+                document.getElementById('optionsArea').classList.remove('active');
                 showError('Could not find deal "' + input + '". Check the deal number and try again.');
             }
 
@@ -361,7 +367,7 @@
                 addOption();
                 updateSummary();
                 document.getElementById('successMsg').textContent =
-                    "Options removed. The customer's page now shows the one sketch with the Approve button. Nothing was emailed.";
+                    "Options removed. The customer's page now opens the one sketch on the order instead of the options. Nothing was emailed.";
                 document.getElementById('successMsg').style.display = 'block';
             } catch (e) {
                 removeArmed = false;
