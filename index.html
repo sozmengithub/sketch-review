@@ -1377,6 +1377,16 @@
                     // frame + Save / Print / Share row move under the approved notice.
                     document.getElementById('mainView').classList.add('hidden');
                     var approvedView = document.getElementById('alreadyApprovedView');
+                    // A yes we recorded for her (email, text, call, in person): say who,
+                    // when and how, first, so nobody hunts for a button (Dec 2026).
+                    if (data.approvedFor) {
+                        var forLine = document.createElement('p');
+                        forLine.id = 'approvedForLine';
+                        forLine.textContent = '✅ ' + data.approvedFor;
+                        forLine.style.cssText = 'background:#e9f5ec;border:1px solid rgba(46,125,70,.4);color:#1e5a31;border-radius:12px;padding:12px 14px;font-size:15.5px;line-height:1.5;margin:0 auto 16px;max-width:560px;text-align:left;overflow-wrap:anywhere;';
+                        var msgEl = approvedView.querySelector('.success-message');
+                        if (msgEl) approvedView.insertBefore(forLine, msgEl); else approvedView.appendChild(forLine);
+                    }
                     approvedView.appendChild(document.querySelector('.sketch-section'));
                     approvedView.classList.add('active');
                     document.getElementById('footer').style.display = 'none';

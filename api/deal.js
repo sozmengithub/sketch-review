@@ -1,6 +1,7 @@
 import { detectGrowItems, growEligibility } from './_grow.js';
 import { prototypeShippingPending, PROTO_SHIPPING_PRICE } from './_prototype.js';
 import { optionsAreStale, optionsTrail } from './_options.js';
+import { yesRecordLine } from './_yes-record.js';
 
 async function reportError(system, endpoint, error, dealId, dealName) {
   try {
@@ -61,7 +62,7 @@ export default async function handler(req, res) {
     let hubspotDealId = dealId;
 
     const directResponse = await fetch(
-      `https://api.hubapi.com/crm/v3/objects/deals/${dealId}?properties=dealname,amount,designer_notes,sketch_video_url,has_stoning,stoning_budget_low,stoning_budget_high,sketch_options,is_po_customer,sketch_approved,ofcostumes,is_alteration,shipping_street_address__deal_,shipping_street_address_2__deal_,shipping_city,shipping_state,shipping_zip_code,shipping_address_confirmed_date,sketch,sketch_public_url,approved_sketch_link,added_grow_pleat____30_,added_grow_room___10_,hairpieces,has_bra_cups,sport__deal_,costume_components,company_name,prototype_method,lock_sketch_approve`,
+      `https://api.hubapi.com/crm/v3/objects/deals/${dealId}?properties=dealname,amount,designer_notes,sketch_video_url,has_stoning,stoning_budget_low,stoning_budget_high,sketch_options,is_po_customer,sketch_approved,sketch_yes_record,ofcostumes,is_alteration,shipping_street_address__deal_,shipping_street_address_2__deal_,shipping_city,shipping_state,shipping_zip_code,shipping_address_confirmed_date,sketch,sketch_public_url,approved_sketch_link,added_grow_pleat____30_,added_grow_room___10_,hairpieces,has_bra_cups,sport__deal_,costume_components,company_name,prototype_method,lock_sketch_approve`,
       { headers }
     );
 
@@ -84,7 +85,7 @@ export default async function handler(req, res) {
                 value: dealId
               }]
             }],
-            properties: ['dealname', 'amount', 'designer_notes', 'sketch_video_url', 'has_stoning', 'stoning_budget_low', 'stoning_budget_high', 'sketch_options', 'is_po_customer', 'sketch_approved', 'ofcostumes', 'is_alteration', 'shipping_street_address__deal_', 'shipping_street_address_2__deal_', 'shipping_city', 'shipping_state', 'shipping_zip_code', 'shipping_address_confirmed_date', 'sketch', 'sketch_public_url', 'approved_sketch_link', 'added_grow_pleat____30_', 'added_grow_room___10_', 'hairpieces', 'has_bra_cups', 'sport__deal_', 'costume_components', 'company_name', 'prototype_method', 'lock_sketch_approve'],
+            properties: ['dealname', 'amount', 'designer_notes', 'sketch_video_url', 'has_stoning', 'stoning_budget_low', 'stoning_budget_high', 'sketch_options', 'is_po_customer', 'sketch_approved', 'sketch_yes_record', 'ofcostumes', 'is_alteration', 'shipping_street_address__deal_', 'shipping_street_address_2__deal_', 'shipping_city', 'shipping_state', 'shipping_zip_code', 'shipping_address_confirmed_date', 'sketch', 'sketch_public_url', 'approved_sketch_link', 'added_grow_pleat____30_', 'added_grow_room___10_', 'hairpieces', 'has_bra_cups', 'sport__deal_', 'costume_components', 'company_name', 'prototype_method', 'lock_sketch_approve'],
             limit: 1
           })
         }
@@ -269,7 +270,19 @@ export default async function handler(req, res) {
       } catch (e) { /* keep the cards as they are */ }
     }
 
+    // A yes Erica or Scott recorded FOR the customer: the approved page says
+    // who, when and how (api/_yes-record.js). One extra read, only when the
+    // order carries such a record; a failed read leaves the plain notice.
+    let approvedFor = '';
+    if (/^(approved|yes)$/i.test(String(deal.properties.sketch_approved || '').trim()) && deal.properties.sketch_yes_record) {
+      try {
+        const hr = await fetch(`https://api.hubapi.com/crm/v3/objects/deals/${hubspotDealId}?propertiesWithHistory=sketch_approved`, { headers });
+        if (hr.ok) approvedFor = yesRecordLine(deal.properties.sketch_yes_record, ((await hr.json()).propertiesWithHistory || {}).sketch_approved);
+      } catch (e) { approvedFor = ''; }
+    }
+
     return res.status(200).json({
+      approvedFor,
       dealId: deal.id,
       dealName: deal.properties.dealname || 'Your Order',
       amount: parseFloat(deal.properties.amount) || total,
